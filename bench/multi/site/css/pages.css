@@ -48,6 +48,7 @@
 }
 
 /* About */
+.story { margin: 0 0 32px; }
 .team { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 48px; }
 .team img { width: 100%; height: 220px; border-radius: 10px; }
 .team h3 { margin: 12px 0 0; font-size: 20px; }

@@ -40,6 +40,12 @@ const BUGS = {
   M23: ['visit', 'phone number shows on phones (held out)'],
   M24: ['index', 'hero photo shows the bread on phones (held out)'],
   M25: ['catering', 'package prices show on phones (held out)'],
+  // opinion bugs from round 5: starchy reports these only with its opinion checks (not with --no-opinions)
+  M26: ['index,menu', 'long headings never leave one word alone on the last line, where the last two words fit on one line'],
+  M27: ['about', 'the story paragraph stays at 95 characters per line or fewer'],
+  M28: ['menu,cakes,catering,about,visit', 'page titles and intros stay 8px or more from the screen edges'],
+  M29: ['cakes', 'order form fields use 16px text or larger below 1024px (no iOS zoom)'],
+  M30: [ALL, 'footer links are 24px tall, or 24px apart'],
 };
 
 /** Runs in the page: true for each bug (of `ids`) that is present at this width. */
@@ -54,6 +60,22 @@ function check({ w, ids }) {
   const inside = (el, box) => !!el && !!box && r(el).right <= contentRight(box) + 1 && r(el).right <= vw + 1;
   const firstRow = (el) => (el && el.children.length ? [...el.children].filter((c) => Math.abs(r(c).top - r(el.children[0]).top) < 2).length : 0);
   const pairsOverlap = (els) => els.some((a, i) => els.slice(i + 1).some((b) => hit(r(a), r(b))));
+  // the lines of an element's text, each as the words on it
+  const lines = (el) => {
+    const out = [];
+    const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n; (n = tw.nextNode());) {
+      for (const m of n.textContent.matchAll(/\S+/g)) {
+        const g = document.createRange(); g.setStart(n, m.index); g.setEnd(n, m.index + m[0].length);
+        const b = g.getBoundingClientRect();
+        if (!b.width) continue;
+        const last = out[out.length - 1];
+        const word = { t: m[0], w: b.width };
+        if (last && Math.abs(b.top - last.top) < b.height / 2) last.words.push(word); else out.push({ top: b.top, words: [word] });
+      }
+    }
+    return out.map((l) => l.words);
+  };
 
   const checks = {
     M1: () => { const kids = [...(q('.site-header') || { children: [] }).children].filter(shown); return !kids.length || kids.some((c) => r(c).right > vw + 1 || r(c).left < -1) || pairsOverlap(kids); },
@@ -99,6 +121,21 @@ function check({ w, ids }) {
       return top > 185 || top + h / scale < 235;
     },
     M25: () => { const b = qa('.package b'); return b.length < 3 || b.some((x) => !shown(x)); },
+    // a lone last word counts only where it could share a line with the word before it
+    M26: () => qa('main h1, main h3').some((h) => {
+      const l = lines(h), s = getComputedStyle(h);
+      if (l.flat().length < 4 || l.length < 2 || l[l.length - 1].length !== 1) return false;
+      const prev = l[l.length - 2][l[l.length - 2].length - 1], last = l[l.length - 1][0];
+      return prev.w + last.w + 0.3 * parseFloat(s.fontSize) <= h.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+    }),
+    M27: () => { const p = q('.story'); return !p || lines(p).some((l) => l.map((x) => x.t).join(' ').length > 95); },
+    M28: () => qa('main h1, main .lede').some((el) => textRects(el).some((t) => t.left < 8 || t.right > vw - 8)),
+    M29: () => w < 1024 && qa('.order-form input, .order-form select, .order-form textarea').some((x) => parseFloat(getComputedStyle(x).fontSize) < 16),
+    M30: () => {
+      const a = qa('.footer-cols a').filter(shown).map((x) => ({ b: r(x), x }));
+      const c = (o) => [o.b.left + o.b.width / 2, o.b.top + o.b.height / 2];
+      return a.some((s) => s.b.height < 24 && a.some((o) => o !== s && Math.hypot(c(o)[0] - c(s)[0], c(o)[1] - c(s)[1]) < 24));
+    },
   };
   return Object.fromEntries(ids.map((id) => [id, checks[id]()]));
 }

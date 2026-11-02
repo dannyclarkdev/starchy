@@ -376,6 +376,37 @@ starchy runs had three setups: starchy installed with no other trace, the
 - Sonnet without starchy was cheaper because it did less: 0.9 minutes a run,
   against about 2 with starchy.
 
+### With readability and usability bugs
+
+Round 5 plants one bug for each readability and usability check: a heading
+orphan, a paragraph that runs about 150 characters wide on desktop, text at the
+screen edge on phones, form fields that make iOS zoom, and small footer links.
+That makes 30 bugs (3 held out). The prompt is the full customer report, with
+starchy 0.6.0 and 6 runs per group:
+
+| Model | starchy | Bugs fixed | Readability and usability fixed | Held-out fixed | Runs with a regression | Cost | Minutes |
+|---|---|---|---|---|---|---|---|
+| Sonnet 5.5 | yes | 28.2 / 30 | 4.7 / 5 | 11 / 18 | 0 / 6 | $0.20 | 2.2 |
+| Sonnet 5.5 | no | 24.7 / 30 | 2.2 / 5 | 14 / 18 | 5 / 6 | $0.21 | 1.5 |
+| Opus 5.5 | yes | 28.0 / 30 | 4.2 / 5 | 18 / 18 | 0 / 6 | $1.14 | 6.1 |
+| Opus 5.5 | no | 24.8 / 30 | 1.8 / 5 | 18 / 18 | 0 / 6 | $1.35 | 7.1 |
+
+- Without starchy, no agent fixed the heading orphans or the long paragraph,
+  and 2 of 12 fixed the small footer links. The text at the screen edge and the
+  iOS zoom show on phones, so agents found those without starchy.
+- Words matter. The first `--help` text called these checks ones that "rest
+  on taste", and agents with starchy left the long paragraph alone in 11 of 12
+  runs. With "readability and usability" in its place, Sonnet fixed it in 6 of
+  6 runs and Opus in 2 of 6. Opus kept the long lines in the other runs because
+  the prompt says to keep the design where it works. The table shows the
+  starchy runs with the new text; the runs without starchy are from the round
+  before, with the same site and prompt.
+- Opus hid the "Most popular" ribbon in all 12 runs, with and without starchy,
+  where earlier rounds mostly showed it. Opus also cost about 70% more per run
+  than in earlier rounds, in both groups, so compare costs within one round.
+- Sonnet with starchy fixed fewer held-out bugs (11 of 18, against 14), most
+  often missing the hero photo that is cropped to an empty background.
+
 Limits: 6 runs per group, on a site built for the test. The summary of every
 round, including earlier ones and a one-page benchmark, is in
 `bench/*/results*/summary.md`. To run it:

@@ -31,8 +31,12 @@ h2 { font-size: 28px; margin: 0 0 20px; }
 .footer-cols { display: grid; grid-template-columns: repeat(4, minmax(170px, 1fr)); gap: 24px; max-width: 1200px; margin: 0 auto; }
 .footer-cols h3 { font-size: 18px; margin: 0 0 8px; }
 .footer-cols p { margin: 0; }
+.footer-cols .links a { display: block; font-size: 14px; line-height: 1.2; }
 .legal { max-width: 1200px; margin: 24px auto 0; font-size: calc(7px + 0.3vw); }
 
+@media (max-width: 480px) {
+  .page { padding-left: 0; padding-right: 0; }
+}
 @media (max-width: 600px) {
   .footer-cols { grid-template-columns: 1fr 1fr; }
 }

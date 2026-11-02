@@ -24,4 +24,4 @@
 /* Forms */
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field label { font-size: 15px; }
-.field input, .field select, .field textarea { font: inherit; padding: 10px 12px; border: 1px solid #c9b597; border-radius: 6px; background: #fff; }
+.field input, .field select, .field textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid #c9b597; border-radius: 6px; background: #fff; }

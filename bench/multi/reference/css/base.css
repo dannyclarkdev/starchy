@@ -4,6 +4,7 @@ a { color: inherit; }
 img { display: block; }
 h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.1; margin: 0 0 16px; }
 h2 { font-size: 28px; margin: 0 0 20px; }
+h1, h2, h3 { text-wrap: balance; }
 .page { max-width: 1200px; margin: 0 auto; padding: 48px 24px; }
 .lede { font-size: 20px; max-width: 640px; margin: 0 0 32px; }
 
@@ -29,6 +30,7 @@ h2 { font-size: 28px; margin: 0 0 20px; }
 .footer-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; max-width: 1200px; margin: 0 auto; }
 .footer-cols h3 { font-size: 18px; margin: 0 0 8px; }
 .footer-cols p { margin: 0; }
+.footer-cols .links a { display: block; font-size: 14px; line-height: 1.2; padding: 4px 0; }
 .legal { max-width: 1200px; margin: 24px auto 0; font-size: max(12px, calc(7px + 0.3vw)); }
 
 @media (max-width: 800px) {
