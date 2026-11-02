@@ -40,6 +40,9 @@ Usage: starchy <url-or-file>... [options]
   --heights <list>    viewport heights, comma-separated (default 900)
   --dpr <n>           device pixel ratio                (default 1)
   --min-font <px>     smallest acceptable text size     (default 12)
+  --min-target <px>   smallest acceptable tap target    (default 24)
+  --orphan-words <n>  flag a heading of n+ words whose last line
+                      holds one word                    (default 4)
   --ignore <sels>     comma-separated selectors to skip (carousels, ads…)
   --settle <ms>       extra wait after each resize      (default 0)
   --out <dir>         output folder                     (default ./starchy-report)
@@ -47,6 +50,9 @@ Usage: starchy <url-or-file>... [options]
   --fail-on <mode>    exit 1 on: none | problems | new  (default none)
   --no-screenshots    skip before/after images (faster)
   --no-overview       skip the overview images of each page at 1440/1024/768/390px
+  --no-opinions       skip the readability and usability checks (heading orphans,
+                      line length, text at the screen edge, small tap targets,
+                      iOS zoom): the layout works, but the page is harder to use
   --problem-shots     add a screenshot of each problem at its first failing width
   --stress            double the text in repeated items (lists, cards, grids)
                       to find layouts that only hold with short content
@@ -61,9 +67,9 @@ Usage: starchy <url-or-file>... [options]
 
 function parseArgs(argv) {
   const o = {
-    max: 1920, min: 320, step: 8, heights: [900], dpr: 1, minFont: 12, ignore: [],
+    max: 1920, min: 320, step: 8, heights: [900], dpr: 1, minFont: 12, minTarget: 24, orphanWords: 4, ignore: [],
     settle: 0, out: 'starchy-report', baseline: null, failOn: 'none', screenshots: true,
-    problemShots: false, overview: true, stress: false, storageState: null, workers: 0, short: false, urls: [],
+    problemShots: false, overview: true, opinions: true, stress: false, storageState: null, workers: 0, short: false, urls: [],
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i], next = () => argv[++i];
@@ -76,6 +82,8 @@ function parseArgs(argv) {
       case '--heights': o.heights = next().split(',').map((h) => parseInt(h, 10)).filter(Boolean); break;
       case '--dpr': o.dpr = parseFloat(next()); break;
       case '--min-font': o.minFont = parseFloat(next()); break;
+      case '--min-target': o.minTarget = parseFloat(next()); break;
+      case '--orphan-words': o.orphanWords = Math.max(2, parseInt(next(), 10) || 2); break;
       case '--ignore': o.ignore = next().split(',').map((s) => s.trim()).filter(Boolean); break;
       case '--settle': o.settle = parseInt(next(), 10); break;
       case '--out': o.out = next(); break;
@@ -83,6 +91,7 @@ function parseArgs(argv) {
       case '--fail-on': o.failOn = next(); break;
       case '--no-screenshots': o.screenshots = false; break;
       case '--no-overview': o.overview = false; break;
+      case '--no-opinions': o.opinions = false; break;
       case '--problem-shots': o.problemShots = true; break;
       case '--stress': o.stress = true; break;
       case '--storage-state': o.storageState = next(); break;
@@ -210,6 +219,9 @@ async function shoot(page, width, height, paths, o) {
   return { data: buf.toString('base64'), viewport: width, clipW };
 }
 
+// readability and usability checks: the layout works, but the page is harder to read or use; --no-opinions skips them
+const OPINIONS = new Set(['heading-orphan', 'line-length', 'edge-text', 'small-target', 'input-zoom']);
+
 /** A cached fingerprint of `page` at a width. */
 function measurer(page, height, o) {
   const cache = new Map();
@@ -217,7 +229,8 @@ function measurer(page, height, o) {
     if (cache.has(w)) return cache.get(w);
     await page.setViewportSize({ width: w, height });
     await settle(page, o.settle);
-    const fp = await page.evaluate(fingerprint, { ignore: o.ignore, minFont: o.minFont });
+    const fp = await page.evaluate(fingerprint, { ignore: o.ignore, minFont: o.minFont, minTarget: o.minTarget, orphanWords: o.orphanWords });
+    if (!o.opinions) fp.issues = fp.issues.filter((i) => !OPINIONS.has(i.kind));
     fp.width = w;
     fp.key = keyOf(fp);
     cache.set(w, fp);
@@ -303,6 +316,11 @@ const CAUSES = {
   overlap: ['margin', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right', 'transform', 'top', 'bottom', 'left', 'right', 'position'],
   'text-clipped': ['white-space', 'text-overflow', 'overflow', 'overflow-x', 'width', 'max-width', 'height', 'flex', 'flex-basis'],
   'link-wrapped': ['width', 'max-width', 'flex', 'flex-basis', 'white-space'],
+  'edge-text': ['padding', 'padding-left', 'padding-right', 'margin', 'margin-left', 'margin-right', 'width'],
+  'line-length': ['max-width', 'width', 'font-size', 'columns', 'grid-template-columns'],
+  'input-zoom': ['font-size', 'font'],
+  'small-target': ['width', 'height', 'min-width', 'min-height', 'padding', 'line-height', 'font-size'],
+  'heading-orphan': ['text-wrap', 'width', 'max-width', 'font-size', 'letter-spacing'],
   'tiny-text': ['font-size', 'font'],
   'small-range': ['grid-template-columns', 'display', 'flex-direction', 'flex-wrap', 'flex'],
   'hidden-range': ['display', 'visibility'],
@@ -468,7 +486,7 @@ async function main() {
 
   const result = {
     generated: new Date().toISOString(), seconds: Math.round((Date.now() - started) / 100) / 10,
-    options: { max: o.max, min: o.min, step: o.step, heights: o.heights, dpr: o.dpr, minFont: o.minFont, ignore: o.ignore, stress: o.stress },
+    options: { max: o.max, min: o.min, step: o.step, heights: o.heights, dpr: o.dpr, minFont: o.minFont, minTarget: o.minTarget, orphanWords: o.orphanWords, opinions: o.opinions, ignore: o.ignore, stress: o.stress },
     pages, failed,
   };
 

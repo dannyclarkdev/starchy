@@ -10,9 +10,11 @@
    *  [problem]  .contact: a long email address runs out of its 220px box
    *  [problem]  .stretch: a 1×1 image drawn at 120×60px
    *  [problem]  .price badges sit on top of the card titles
+   *  [problem]  the first card title leaves "Cookie" alone on its last line
    *  [fine]     .cover-link: a transparent link stretched over a card (a common pattern)
    *  [fine]     .bg: an image under the text, like a hero background (object-fit: cover)
    *  [fine]     .fit: a stretched box with object-fit: cover, and a stretched SVG
+   *  [fine]     .split: a heading broken by <br> before its last word
    */
   * { box-sizing: border-box; }
   body { margin: 0; padding: 20px; font: 16px/1.5 system-ui, sans-serif; }
@@ -39,5 +41,6 @@
     <div class="card"><h3>Focaccia</h3><p>Olive oil and rosemary.</p><a class="cover-link" href="#focaccia" aria-label="Focaccia"></a></div>
   </div>
   <div class="hero"><img class="bg" src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs=" alt=""><h2>Fresh every morning</h2></div>
+  <h2 class="split">Baked fresh in small<br>batches</h2>
 </body>
 </html>

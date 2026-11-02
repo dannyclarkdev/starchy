@@ -111,6 +111,20 @@ and after screenshots of every layout change.
 | Small-range layout | A container's rows, or an element's visibility, hold for only 5px or fewer between two changes. This is usually a media-query off-by-one: `min-width: 769px` next to `max-width: 767px` leaves 768px with neither rule. |
 | Tiny text | Text is below `--min-font` (default 12px). |
 
+### Readability and usability checks
+
+With these problems the layout works, but the page is harder to read or use.
+The thresholds come from typography and accessibility rules. `--no-opinions`
+skips them, for example in CI with `--fail-on problems`.
+
+| Problem | What it means |
+|---|---|
+| Text at screen edge | Text sits less than 8px from the left or right edge of the screen, usually because a container lost its padding. Text in a box that scrolls sideways (a carousel) is skipped. |
+| Line length | A paragraph or list item of 3 or more lines runs past 90 characters per line, or holds fewer than 25. Lines set by `<br>`, such as an address, are skipped. |
+| Input zooms on iOS | Below 1024px, a text field, `select` or `textarea` has text under 16px, so iOS Safari zooms in when it gets focus. |
+| Small tap target | A link, button or form control is smaller than `--min-target` (default 24px, from WCAG 2.5.8) and another target is too close. As in WCAG, links inside running text pass, and a small target passes when a circle of that size around its centre touches no other target. |
+| Heading orphan | A heading of `--orphan-words` or more words (default 4) has one word alone on its last line. A `<br>` before that word is a chosen break and is not flagged, and neither is a last word that cannot fit on one line with the word before it, because no wrap can fix that. `text-wrap: balance` or `pretty` usually fixes it. |
+
 Repeated problems are grouped: seven identical labels that all have tiny text
 show as one row, `span.tag ×7`. The summary line counts both, for example
 `7 problems (9 elements)`.
@@ -167,12 +181,15 @@ Without `--origin`, starchy warns when a sitemap lists pages on another origin.
 | `--heights` | 900 | Comma-separated viewport heights, each swept separately |
 | `--dpr` | 1 | Device pixel ratio (affects images/hairlines, not layout) |
 | `--min-font` | 12 | Smallest acceptable text size in px |
+| `--min-target` | 24 | Smallest acceptable tap target in px |
+| `--orphan-words` | 4 | Flag a heading of this many words or more when its last line holds one word |
 | `--ignore` | | Selectors to skip, e.g. `.carousel,.ad-slot` |
 | `--settle` | 0 | Extra ms to wait after each resize, for JS-driven layouts |
 | `--out` | `starchy-report` | Output folder |
 | `--baseline` | | An earlier `fingerprint.json` to compare against |
 | `--fail-on` | `none` | `problems` or `new` makes starchy exit 1, for CI |
 | `--no-screenshots` | | Faster runs, report without before/after images |
+| `--no-opinions` | | Skip the readability and usability checks: heading orphan, line length, text at screen edge, small tap target and input zooms on iOS. The other checks find layouts that are broken. |
 | `--no-overview` | | Skip the `overview/` screenshots of each page at four widths |
 | `--problem-shots` | | Add a screenshot of each problem at its first failing width, with the element outlined |
 | `--stress` | | Double the text in repeated items (lists, cards, grids) before the sweep, to find layouts that only hold with short content. Button and nav labels stay as they are. |

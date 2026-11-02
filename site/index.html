@@ -301,6 +301,14 @@ footer a:hover{color:var(--ink)}
         <div><span class="tag y">link-wrapped</span><h3>Wrapped link</h3><p>A link or button label of 5 words or fewer breaks onto 2 or more lines.</p></div>
         <div><span class="tag y">tiny-text</span><h3>Tiny text</h3><p>Text is smaller than <code>--min-font</code>, 12px by default.</p></div>
       </div>
+      <p class="sub" style="margin-top:40px">Readability and usability checks: the layout works, but the page is harder to read or use. <code>--no-opinions</code> skips them.</p>
+      <div class="grid">
+        <div><span class="tag y">edge-text</span><h3>Text at screen edge</h3><p>Text sits less than 8px from the left or right edge of the screen.</p></div>
+        <div><span class="tag y">line-length</span><h3>Line length</h3><p>Paragraph lines run past 90 characters, or hold fewer than 25.</p></div>
+        <div><span class="tag y">input-zoom</span><h3>Input zooms on iOS</h3><p>A text field has text under 16px, so iOS Safari zooms in when it gets focus.</p></div>
+        <div><span class="tag y">small-target</span><h3>Small tap target</h3><p>A link or button is smaller than <code>--min-target</code> (24px) and another target is too close.</p></div>
+        <div><span class="tag y">heading-orphan</span><h3>Heading orphan</h3><p>A heading of 4 or more words (<code>--orphan-words</code>) has one word alone on its last line.</p></div>
+      </div>
     </section>
   </div></div>
 
@@ -375,11 +383,14 @@ footer a:hover{color:var(--ink)}
             <tr><td>--heights</td><td>900</td><td>Comma-separated viewport heights, each swept separately</td></tr>
             <tr><td>--dpr</td><td>1</td><td>Device pixel ratio (affects images and hairlines, not layout)</td></tr>
             <tr><td>--min-font</td><td>12</td><td>Smallest acceptable text size in px</td></tr>
+            <tr><td>--min-target</td><td>24</td><td>Smallest acceptable tap target in px</td></tr>
+            <tr><td>--orphan-words</td><td>4</td><td>Flag a heading of this many words or more when its last line holds one word</td></tr>
             <tr><td>--ignore</td><td></td><td>Selectors to skip, e.g. <code>.carousel,.ad-slot</code></td></tr>
             <tr><td>--settle</td><td>0</td><td>Extra ms to wait after each resize, for JS-driven layouts</td></tr>
             <tr><td>--out</td><td>starchy-report</td><td>Output folder</td></tr>
             <tr><td>--baseline</td><td></td><td>An earlier <code>fingerprint.json</code> to compare against</td></tr>
             <tr><td>--fail-on</td><td>none</td><td><code>problems</code> or <code>new</code> makes starchy exit 1</td></tr>
+            <tr><td>--no-opinions</td><td></td><td>Skip the readability and usability checks: heading orphan, line length, text at screen edge, small tap target, input zooms on iOS</td></tr>
             <tr><td>--no-screenshots</td><td></td><td>Faster runs, report without images</td></tr>
             <tr><td>--problem-shots</td><td></td><td>Add a screenshot of each problem at its first failing width, with the element outlined</td></tr>
             <tr><td>--stress</td><td></td><td>Double the text in repeated items (lists, cards, grids) to find layouts that only hold with short content</td></tr>

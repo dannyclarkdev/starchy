@@ -203,6 +203,7 @@ describe('end to end', { concurrency: true }, () => {
         case '/js-layout': return send(200, read('fixture-js.html'));
         case '/blind': return send(200, read('fixture-blind.html'));
         case '/hidden': return send(200, read('fixture-hidden.html'));
+        case '/reading': return send(200, read('fixture-reading.html'));
         // the first load overflows; later loads "fix" it by hiding the image on narrow screens
         case '/evolving': return send(200, `<!doctype html><style>img { display: block; width: 700px; height: 20px }${++evolving > 1 ? ' @media (max-width: 719px) { img { display: none } }' : ''}</style><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><p>Menu</p>`);
         // every other load adds a banner, like an A/B test
@@ -295,10 +296,40 @@ describe('end to end', { concurrency: true }, () => {
     assert.deepEqual(p.filter((x) => x.kind === 'image-distorted').map((x) => x.labels[0]), ['img.stretch'], 'object-fit: cover and SVG keep their shape');
     assert.deepEqual(p.filter((x) => x.kind === 'covered-text').map((x) => x.labels.join(' ↔ ')), ['span.price ↔ h3 in div.card', 'span.price ↔ h3 in div.card'],
       'the transparent stretched link and the background image cover nothing');
-    assert.equal(p.length, 4);
+    assert.deepEqual(p.filter((x) => x.kind === 'heading-orphan').map((x) => x.detail), ['"Cookie" sits alone on the last line of "Brown Butter Chocolate Chip Cookie"'],
+      'a <br> before the last word is a chosen break');
+    assert.equal(p.length, 5);
     // two badges over two titles print as one line; the second title is only covered once the cards shrink (643px)
     assert.match(r.stdout, /900→600px\*\s+Covered text\s+span\.price ↔ h3 in div\.card ×2: covers part of "[^"]+" \(and 1 more like it\)\n\s+css: \.price \{ position: absolute; top: 12px; right: 12px \}/);
     assert.match(r.stdout, /\* several separate ranges in this span/);
+  });
+
+  test('finds text at the screen edge, long and short lines and crowded small links, not the look-alikes', async () => {
+    const r = await cli([base + '/reading', '--min', '600', '--max', '1200', '--short', '--no-screenshots', '--no-overview', '--out', path.join(OUT, 'reading')]);
+    assert.equal(r.code, 0, r.stderr);
+    const p = fp('reading').pages[0].runs[0].problems;
+    assert.deepEqual(p.filter((x) => x.kind !== 'small-target').map((x) => [x.kind, x.labels[0], x.from, x.detail]).sort(), [
+      ['edge-text', 'div.banner', 1200, 'text sits 4px from the left edge of the screen'],
+      ['line-length', 'p in aside.side', 1200, 'lines hold fewer than 25 characters'],
+      ['line-length', 'p in div.wide', 1200, 'lines run past 90 characters'],
+    ], 'the carousel, the 65ch paragraph and its inline link are fine');
+    assert.ok(find(p, 'line-length', 'div.wide')[0].to > 600, 'the wide paragraph fits once the screen narrows');
+    const small = p.filter((x) => x.kind === 'small-target');
+    assert.equal(small.length, 4, 'the four stacked tags; the spaced social links pass');
+    assert.ok(small.every((x) => x.labels[0] === 'a in div.tags' && x.detail === '16px tall, with another target too close (min 24px)'));
+    assert.match(r.stdout, /Small tap target\s+a in div\.tags ×4/);
+  });
+
+  test('--no-opinions leaves out the checks that rest on taste', async () => {
+    const r = await cli([base + '/reading', '--min', '600', '--max', '1200', '--no-opinions', '--short', '--no-screenshots', '--no-overview', '--out', path.join(OUT, 'reading-plain')]);
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(fp('reading-plain').pages[0].runs[0].problems, [], 'every planted problem on this page is an opinion');
+  });
+
+  test('--orphan-words raises the word count a heading needs before a lone last word is flagged', async () => {
+    const r = await cli([base + '/blind', '--min', '600', '--max', '900', '--orphan-words', '6', '--short', '--no-screenshots', '--no-overview', '--out', path.join(OUT, 'blind-orphan')]);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(fp('blind-orphan').pages[0].runs[0].problems.filter((x) => x.kind === 'heading-orphan').length, 0, 'the 5-word title is below 6');
   });
 
   test('finds a fixed bar over the first heading, text cut off at the bottom and a hidden submit button, not the look-alikes', async () => {
@@ -308,8 +339,9 @@ describe('end to end', { concurrency: true }, () => {
     assert.deepEqual(p.map((x) => [x.kind, x.labels.join(' ↔ '), x.from, x.to]).sort(), [
       ['covered-text', 'div.topbar ↔ h1 in main', 900, 600],
       ['hidden-submit', 'span.send ↔ form.signup', 699, 600],
+      ['input-zoom', 'input in form.search', 900, 600],
       ['text-cut', 'blockquote.quote', 900, 600],
-    ], 'the bottom chat button, line-clamp, a cropped image and a form with its button are fine');
+    ], 'the bottom chat button, line-clamp, a cropped image, a form with its button and a 16px field are fine');
     assert.match(r.stdout, /css: \.signup \.send \{ display: none \} in @media \(max-width: 699px\)/);
   });
 

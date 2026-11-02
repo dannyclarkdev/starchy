@@ -45,7 +45,7 @@ function compareBaseline(result, base) {
  * (a "fix" that only hides the problem). Null when the sweep options differ.
  */
 function sinceLast(result, prev) {
-  const keys = ['max', 'min', 'heights', 'stress', 'ignore', 'minFont'];
+  const keys = ['max', 'min', 'heights', 'stress', 'ignore', 'minFont', 'orphanWords', 'minTarget', 'opinions'];
   if (!prev.options || keys.some((k) => JSON.stringify(prev.options[k]) !== JSON.stringify(result.options[k]))) return null;
   // a folder reused for other pages is not a "last run" of these pages
   const urls = (pages) => (pages || []).map((p) => { try { return new URL(p.url).href; } catch (e) { return p.url; } }).sort().join(' ');

@@ -17,6 +17,11 @@ const KIND = {
   'hidden-range': 'Hidden in a range',
   'small-range': 'Small-range layout',
   'link-wrapped': 'Wrapped link',
+  'heading-orphan': 'Heading orphan',
+  'edge-text': 'Text at screen edge',
+  'line-length': 'Line length',
+  'input-zoom': 'Input zooms on iOS',
+  'small-target': 'Small tap target',
   'tiny-text': 'Tiny text',
 };
 const CAT = {
@@ -211,7 +216,7 @@ code{font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(
 .warn{background:color-mix(in srgb,var(--amber) 14%,transparent);border-radius:8px;padding:8px 12px;font-size:13px}
 .page-h{font-size:22px;margin-top:48px;padding-top:16px;border-top:1px solid var(--line);word-break:break-all}.problems .kind{justify-self:start}.at{opacity:.75}
 .kind{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap;color:var(--red);background:color-mix(in srgb,var(--red) 12%,transparent)}
-.k-small-range,.k-image-distorted,.k-text-clipped,.k-text-cut,.k-link-wrapped,.k-tiny-text{color:var(--amber);background:color-mix(in srgb,var(--amber) 14%,transparent)}
+.k-small-range,.k-image-distorted,.k-text-clipped,.k-text-cut,.k-link-wrapped,.k-heading-orphan,.k-edge-text,.k-line-length,.k-input-zoom,.k-small-target,.k-tiny-text{color:var(--amber);background:color-mix(in srgb,var(--amber) 14%,transparent)}
 .ok{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;color:var(--green);margin:0}
 .change{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0 0 12px;scroll-margin-top:12px}
 .change header{display:flex;align-items:center;justify-content:space-between;gap:10px}

@@ -10,10 +10,12 @@
    *  [problem]  .topbar is fixed to the top with no room kept for it: it covers the h1
    *  [problem]  .quote has a fixed height and overflow: hidden, so its text is cut off
    *  [problem]  the signup form's button is hidden below 700px
+   *  [problem]  the search field keeps the browser's 13.33px text, so iOS zooms in on it
    *  [fine]     .chat is fixed to the bottom (scrolling reveals what it covers)
    *  [fine]     .clamp truncates with line-clamp on purpose
    *  [fine]     .crop crops a tall image (no text cut)
    *  [fine]     the search form keeps its button
+   *  [fine]     the signup field has 16px text
    */
   * { box-sizing: border-box; }
   body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
@@ -24,6 +26,7 @@
   .crop { height: 60px; width: 200px; overflow: hidden; margin-bottom: 16px; }
   .crop img { display: block; width: 200px; height: 200px; }
   @media (max-width: 699px) { .signup .send { display: none; } }
+  .signup input { font-size: 16px; }
   .chat { position: fixed; bottom: 0; right: 0; padding: 8px 12px; background: #06c; color: #fff; }
   main { padding-bottom: 600px; }
 </style>

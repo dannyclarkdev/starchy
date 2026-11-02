@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reading and tapping fixture</title>
+<style>
+  /*
+   * PLANTED, for testing starchy (sweep 1200 → 600px):
+   *  [problem]  .banner has 4px of side padding, so its text sits at the screen edge
+   *  [problem]  .wide p has no max-width: past 90 characters per line on wide screens
+   *  [problem]  .side p sits in a 140px column: fewer than 25 characters per line
+   *  [problem]  .tags links are 16px tall and stacked with no gap
+   *  [fine]     .carousel items run off the right edge inside a box that scrolls sideways
+   *  [fine]     .measure p is capped at 65ch, and its links sit inside running text, even close together
+   *  [fine]     .social links are 16px but 24px apart
+   */
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
+  .banner { padding: 6px 4px; background: #222; color: #fff; }
+  main { padding: 20px; }
+  .cols { display: flex; gap: 20px; }
+  .side { flex: 0 0 140px; }
+  .wide { flex: 1; }
+  .measure p { max-width: 65ch; }
+  .tags a { display: block; width: max-content; font-size: 12px; line-height: 1; padding: 2px 4px; }
+  .social { margin-top: 24px; }
+  .social a { display: inline-block; width: 16px; height: 16px; margin-right: 24px; background: #333; }
+  .carousel { display: flex; gap: 16px; overflow-x: auto; padding: 8px 20px; }
+  .carousel span { flex: 0 0 auto; white-space: nowrap; }
+</style>
+</head>
+<body>
+  <div class="banner">Free delivery on orders over $40</div>
+  <main>
+    <div class="cols">
+      <aside class="side"><p>Open every day from seven in the morning until the bread runs out, which on weekends is usually around noon.</p></aside>
+      <div class="wide"><p>Every loaf starts the night before. The dough rests in the cold for sixteen hours, which gives the crumb its open texture and the crust its deep colour. In the morning we shape each loaf by hand, proof it in linen-lined baskets, and bake it on the stone floor of the oven at a heat that would melt a cheaper oven.</p></div>
+    </div>
+    <div class="measure"><p>We mill our own rye and spelt every week from grain grown two valleys over. Read more about <a href="#">our farmers</a> and the varieties they grow, then come by on a Saturday to taste the difference fresh flour makes. Our aprons come in <a href="#">S</a>, <a href="#">M</a>, <a href="#">L</a>.</p></div>
+    <div class="tags"><a href="#">rye</a><a href="#">spelt</a><a href="#">sourdough</a><a href="#">vegan</a></div>
+    <div class="social"><a href="#" aria-label="Instagram"></a><a href="#" aria-label="Facebook"></a></div>
+  </main>
+  <div class="carousel"><span>Cardamom bun</span><span>Morning bun</span><span>Pain au chocolat</span><span>Kouign-amann</span><span>Seeded rye</span><span>Spelt loaf</span><span>Country sourdough</span><span>Olive focaccia</span><span>Rosemary bread</span><span>Cinnamon roll</span><span>Almond croissant</span><span>Rye crispbread</span></div>
+</body>
+</html>

@@ -12,7 +12,9 @@
  *  - issues:  things that are almost always bugs (page overflow, overlap,
  *             content escaping its container, clipped or overflowing text,
  *             tiny text, wrapped links, stretched images, covered or cut-off text,
- *             hidden submit buttons).
+ *             hidden submit buttons, a lone word on the last line of a heading,
+ *             text at the screen edge, long or short lines, inputs that zoom on iOS,
+ *             small tap targets).
  */
 function fingerprint(opts) {
   const SKIP = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'HEAD', 'TITLE', 'NOSCRIPT',
@@ -231,6 +233,36 @@ function fingerprint(opts) {
     if (lines > 1) add('link-wrapped', [{ path: getPath(el), label: label(el) }], `"${text}" wraps onto ${lines} lines`);
   }
 
+  // 6b. a heading of opts.orphanWords+ words whose last line holds one word. A <br>
+  //     before that word is a chosen break, and when the last two words don't fit on one
+  //     line together ("Ham and / Gruyère / Croissant" in a narrow card) no wrap can fix it.
+  for (const el of document.body.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
+    if (ignored.length && ignored.some((ig) => ig.contains(el))) continue;
+    if (getComputedStyle(el).visibility !== 'visible' || el.getClientRects().length === 0) continue;
+    const words = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walker.nextNode());) {
+      for (const m of n.textContent.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(n, m.index);
+        range.setEnd(n, m.index + m[0].length);
+        const r = range.getBoundingClientRect();
+        if (r.width > 0) words.push({ n, end: m.index + m[0].length, start: m.index, top: r.top, w: r.width, half: parseFloat(getComputedStyle(n.parentElement).fontSize) / 2 });
+      }
+    }
+    if (words.length < opts.orphanWords) continue;
+    const last = words[words.length - 1], prev = words[words.length - 2];
+    if (last.top - prev.top <= last.half) continue;
+    const hs = getComputedStyle(el);
+    if (prev.w + last.w + last.half * 0.6 > el.clientWidth - parseFloat(hs.paddingLeft) - parseFloat(hs.paddingRight)) continue; // a space is ~0.3em
+    const gap = document.createRange();
+    gap.setStart(prev.n, prev.end);
+    gap.setEnd(last.n, last.start);
+    if (gap.cloneContents().querySelector('br')) continue;
+    const text = el.textContent.trim().replace(/\s+/g, ' ');
+    add('heading-orphan', [{ path: getPath(el), label: label(el) }], `"${text.split(' ').pop()}" sits alone on the last line of "${text}"`);
+  }
+
   // text runs, each with the layout unit that lays it out (inline elements aren't units)
   const runs = [];
   const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -331,6 +363,91 @@ function fingerprint(opts) {
     let h = submits[0];
     for (let a = h; a && a !== f.el; a = a.parentElement) if (getComputedStyle(a).display === 'none') h = a;
     add('hidden-submit', [{ path: getPath(h), label: label(h) }, f], `${f.label} has no visible submit button at this width`);
+  }
+
+  // 13. text closer than 8px to the left or right edge of the screen. Text that runs out of its
+  //     box, or in a box that runs off screen, is an overflow (checks 1, 2, 7), and text in a box
+  //     that scrolls sideways is a carousel.
+  const scrollsX = (el) => {
+    for (let a = el; a && a !== document.body; a = a.parentElement) {
+      if (getComputedStyle(a).overflowX !== 'visible' && a.scrollWidth > a.clientWidth + 1) return true;
+    }
+    return false;
+  };
+  const edged = new Set();
+  for (const t of runs) {
+    if (edged.has(t.u.path) || t.u.r.left < 0 || t.u.r.right > vw || t.rects.some((r) => r.left < Math.max(0, t.u.r.left) || r.right > Math.min(vw, t.u.r.right))) continue;
+    const left = Math.min(...t.rects.map((r) => r.left)), right = vw - Math.max(...t.rects.map((r) => r.right));
+    if (Math.min(left, right) >= 8) continue;
+    const pe = t.n.parentElement;
+    if (getComputedStyle(pe).visibility !== 'visible' || pe.getBoundingClientRect().width <= 1 || scrollsX(t.u.el)) continue;
+    edged.add(t.u.path);
+    add('edge-text', [t.u], `text sits ${Math.floor(Math.min(left, right))}px from the ${left <= right ? 'left' : 'right'} edge of the screen`);
+  }
+
+  // 14. paragraph lines over 90 characters are hard to follow, and under 25 break every few
+  //     words. Characters per line = the widest line / the average character width. Only
+  //     paragraphs of 3+ lines count, and lines set by <br> (an address) are a choice.
+  const paras = new Map();
+  for (const t of runs) {
+    if ((t.u.el.tagName !== 'P' && t.u.el.tagName !== 'LI') || t.u.el.querySelector('br')) continue;
+    if (!paras.has(t.u)) paras.set(t.u, []);
+    paras.get(t.u).push(t);
+  }
+  for (const [u, ts] of paras) {
+    const half = parseFloat(u.cs.fontSize) / 2;
+    const lines = [];
+    for (const r of ts.flatMap((t) => t.rects).sort((a, b) => a.top - b.top)) {
+      const line = lines[lines.length - 1];
+      if (line && r.top - line.top <= half) { line.left = Math.min(line.left, r.left); line.right = Math.max(line.right, r.right); }
+      else lines.push({ top: r.top, left: r.left, right: r.right });
+    }
+    if (lines.length < 3) continue;
+    const chars = ts.reduce((n, t) => n + t.n.textContent.replace(/\s+/g, ' ').length, 0);
+    const px = ts.reduce((n, t) => n + t.rects.reduce((m, r) => m + r.width, 0), 0);
+    const perLine = Math.max(...lines.map((l) => l.right - l.left)) / (px / chars);
+    if (perLine > 90) add('line-length', [u], 'lines run past 90 characters');
+    else if (perLine < 25) add('line-length', [u], 'lines hold fewer than 25 characters');
+  }
+
+  // 15. text fields under 16px: iOS Safari zooms the page in when one gets focus. Only
+  //     below 1024px, where phones are, in portrait and landscape.
+  if (vw < 1024) {
+    for (const u of units.values()) {
+      const el = u.el, tag = el.tagName;
+      const field = tag === 'TEXTAREA' || tag === 'SELECT' ||
+        (tag === 'INPUT' && !/^(checkbox|radio|range|color|file|submit|button|image|reset)$/.test(el.type));
+      if (!field || el.disabled || el.readOnly || u.cs.opacity === '0') continue;
+      const fs = parseFloat(u.cs.fontSize);
+      if (fs < 16) add('input-zoom', [u], `font-size ${+fs.toFixed(2)}px makes iOS Safari zoom in on focus (min 16px)`);
+    }
+  }
+
+  // 16. tap targets under opts.minTarget px (WCAG 2.5.8 uses 24). As in WCAG, a small target
+  //     passes when a circle that wide around its centre touches no other target, and links
+  //     inside running text pass.
+  const T = opts.minTarget;
+  const targets = [];
+  for (const el of document.body.querySelectorAll('a[href], button, [role="button"], input:not([type="hidden"]), select, textarea, summary')) {
+    if (ignored.length && ignored.some((ig) => ig.contains(el))) continue;
+    if (el.parentElement && el.parentElement.closest('a[href], button, [role="button"]')) continue; // the outer one is the target
+    const r = el.getBoundingClientRect();
+    if (r.width <= 1 || r.height <= 1 || r.right <= 0 || r.left >= vw) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility !== 'visible' || cs.opacity === '0') continue;
+    if ((el.type === 'checkbox' || el.type === 'radio') && el.labels && el.labels.length) continue; // its label is the target
+    const text = el.textContent.trim().replace(/\s+/g, ' ');
+    const inText = cs.display === 'inline' && el.parentElement && el.parentElement.textContent.trim().replace(/\s+/g, ' ') !== text;
+    targets.push({ el, r, inText, small: r.width < T || r.height < T, cx: r.left + r.width / 2, cy: r.top + r.height / 2 });
+  }
+  for (const s of targets) {
+    if (!s.small || s.inText) continue;
+    const crowded = targets.some((o) => o !== s && (o.small
+      ? Math.hypot(o.cx - s.cx, o.cy - s.cy) < T
+      : Math.hypot(Math.max(o.r.left - s.cx, 0, s.cx - o.r.right), Math.max(o.r.top - s.cy, 0, s.cy - o.r.bottom)) < T / 2));
+    if (!crowded) continue;
+    const size = s.r.height < T ? `${Math.round(s.r.height)}px tall` : `${Math.round(s.r.width)}px wide`;
+    add('small-target', [{ path: getPath(s.el), label: label(s.el) }], `${size}, with another target too close (min ${T}px)`);
   }
 
   const labels = {};
