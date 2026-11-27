@@ -102,8 +102,8 @@ and after screenshots of every layout change.
 | Escapes container | An element sticks out of its parent's box. |
 | Clipped text | Text is cut off by `overflow: hidden`. |
 | Text overflows | Text runs out of its box: usually a long word, URL or email address, or `white-space: nowrap`. |
-| Covered text | An absolutely positioned box (a badge, ribbon or label) sits on top of another element's text, or a bar fixed to the top of the screen covers text that scrolling can never reveal. Boxes that draw nothing, such as a transparent link stretched over a card, are skipped. |
-| Text cut off | Text runs past the bottom of a box with a fixed height and `overflow: hidden`. Images cropped this way, and `line-clamp`, are fine. |
+| Covered text | An absolutely positioned box (a badge, ribbon or label) sits on top of another element's text, or a bar fixed to the top of the screen covers text that scrolling can never reveal. Boxes that draw nothing, such as a transparent link stretched over a card, are skipped, and so is the part of a box that an ancestor with `overflow: hidden` cuts off. |
+| Text cut off | Text runs past the bottom of a box with a fixed height and `overflow: hidden`. Images cropped this way, `line-clamp`, and the body of a closed `<details>` are fine. |
 | Hidden submit button | A visible form has no visible submit button at some width. |
 | Stretched image | A photo is drawn at a different shape than it has, with no `object-fit`. SVGs keep their shape and are skipped. |
 | Wrapped link | A link or button label of 5 words or fewer breaks onto 2+ lines. Only a wrap inside one run of text counts, so lines made by `<br>` or by separate elements are not flagged. Links inside running text (an inline link with other text around it) and links inside headings are skipped. |
@@ -123,7 +123,7 @@ skips them, for example in CI with `--fail-on problems`.
 | Line length | A paragraph or list item of 3 or more lines runs past 90 characters per line, or holds fewer than 25. Lines set by `<br>`, such as an address, are skipped. |
 | Input zooms on iOS | Below 1024px, a text field, `select` or `textarea` has text under 16px, so iOS Safari zooms in when it gets focus. |
 | Small tap target | A link, button or form control is smaller than `--min-target` (default 24px, from WCAG 2.5.8) and another target is too close. As in WCAG, links inside running text pass, and a small target passes when a circle of that size around its centre touches no other target. |
-| Heading orphan | A heading of `--orphan-words` or more words (default 4) has one word alone on its last line. A `<br>` before that word is a chosen break and is not flagged, and neither is a last word that cannot fit on one line with the word before it, because no wrap can fix that. `text-wrap: balance` or `pretty` usually fixes it. |
+| Heading orphan | A heading of `--orphan-words` or more words (default 4) has one word alone on its last line. A `<br>` before that word is a chosen break and is not flagged, and neither is a last word that cannot fit on one line with the word before it, because no wrap can fix that. To fix it, wrap the last 2 or 3 words in a span with `white-space: nowrap`. `text-wrap: balance` and `pretty` do not always fix it. Keep the no-wrap phrase short, or it overflows on small screens. |
 
 Repeated problems are grouped: seven identical labels that all have tiny text
 show as one row, `span.tag ×7`. The summary line counts both, for example
@@ -194,6 +194,7 @@ Without `--origin`, starchy warns when a sitemap lists pages on another origin.
 | `--problem-shots` | | Add a screenshot of each problem at its first failing width, with the element outlined |
 | `--stress` | | Double the text in repeated items (lists, cards, grids) before the sweep, to find layouts that only hold with short content. Button and nav labels stay as they are. |
 | `--storage-state` | | A Playwright storage state file, for pages behind a login. See below. |
+| `--header` | | `"Name: value"`, sent with each request to the origin of the pages you check. Repeatable. See below. |
 | `--short` | | Print only the problems and the summary, without the list of layout changes |
 | `--workers` | auto | Pages to sweep at once. The default comes from your CPU cores and memory: at most 8, or 4 for remote URLs. `1` sweeps on one page. |
 | `--origin` | | Check the pages a sitemap lists on this origin instead, for example `http://localhost:3000`. |
@@ -271,7 +272,18 @@ starchy https://example.com/admin --storage-state auth.json
 ```
 
 `auth.json` holds a live session cookie. Never commit it, and delete it when
-you are done. If a page redirects (for example to the login page because the
+you are done.
+
+Or send a header, such as a session cookie or a token. Starchy sends it only to
+the origin of the pages you check, not to third-party scripts or CDNs:
+
+```bash
+starchy https://staging.example.com --header "Cookie: session=abc123"
+```
+
+A signed or shared preview link also works with no option. A `--baseline` from
+an earlier run still matches when the link's query changes, because starchy
+matches pages by path when the full URL differs. If a page redirects (for example to the login page because the
 session expired), starchy prints a warning and the report says so.
 
 ## Known limitations

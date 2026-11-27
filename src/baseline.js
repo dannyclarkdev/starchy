@@ -11,10 +11,13 @@ function compareBaseline(result, base) {
   const basePages = base.pages || [{ url: base.url, runs: base.runs }]; // 0.1.x baselines are single-page
 
   const norm = (u) => { try { return new URL(u).href; } catch (e) { return u; } }; // "x.com" === "x.com/"
+  // a signed preview link changes its query on every run, and staging and local differ in host
+  const pathOf = (u) => { try { return new URL(u).pathname; } catch (e) { return u; } };
 
   for (const page of result.pages) {
     // one page against one page matches even when the URL differs (e.g. staging vs. local)
     const bp = basePages.find((p) => norm(p.url) === norm(page.url))
+      || basePages.find((p) => pathOf(p.url) === pathOf(page.url))
       || (basePages.length === 1 && result.pages.length === 1 ? basePages[0] : null);
     if (!bp) continue;
     const url = page.url;
@@ -48,7 +51,7 @@ function sinceLast(result, prev) {
   const keys = ['max', 'min', 'heights', 'stress', 'ignore', 'minFont', 'orphanWords', 'minTarget', 'opinions'];
   if (!prev.options || keys.some((k) => JSON.stringify(prev.options[k]) !== JSON.stringify(result.options[k]))) return null;
   // a folder reused for other pages is not a "last run" of these pages
-  const urls = (pages) => (pages || []).map((p) => { try { return new URL(p.url).href; } catch (e) { return p.url; } }).sort().join(' ');
+  const urls = (pages) => (pages || []).map((p) => { try { const u = new URL(p.url); return u.origin + u.pathname; } catch (e) { return p.url; } }).sort().join(' ');
   if (urls(prev.pages) !== urls(result.pages)) return null;
   const cmp = compareBaseline(result, prev);
   const wasHidden = new Set((prev.pages || []).flatMap((p) => p.runs.flatMap((r) => r.changes.flatMap((c) => c.hidden))));

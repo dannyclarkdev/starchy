@@ -363,7 +363,7 @@ footer a:hover{color:var(--ink)}
           <li>The report lists new problems, fixed problems, and layout changes that appeared or disappeared.</li>
           <li>Pages match by URL. One page compares against a one-page baseline even when the URLs differ, so staging can compare with local.</li>
           <li>Check several URLs or a whole <code>sitemap.xml</code> in one report. Problems shared by many pages show once.</li>
-          <li>Pages behind a login: pass a Playwright storage state with <code>--storage-state</code>.</li>
+          <li>Pages behind a login: pass a Playwright storage state with <code>--storage-state</code>, a header with <code>--header "Cookie: session=…"</code>, or a signed preview link.</li>
         </ul>
       </div>
     </section>
@@ -395,6 +395,7 @@ footer a:hover{color:var(--ink)}
             <tr><td>--problem-shots</td><td></td><td>Add a screenshot of each problem at its first failing width, with the element outlined</td></tr>
             <tr><td>--stress</td><td></td><td>Double the text in repeated items (lists, cards, grids) to find layouts that only hold with short content</td></tr>
             <tr><td>--storage-state</td><td></td><td>A Playwright storage state file, for pages behind a login</td></tr>
+            <tr><td>--header</td><td></td><td><code>"Name: value"</code>, sent only to the origin of the pages you check. Repeatable</td></tr>
           </tbody>
         </table>
       </div>

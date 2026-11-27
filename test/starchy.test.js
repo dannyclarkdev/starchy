@@ -148,6 +148,14 @@ describe('compareBaseline', () => {
     const cmp = compareBaseline(result, { generated: 'g', pages: [{ url: 'https://x.com', runs: [baseRun(['a'])] }] });
     assert.equal(cmp.newProblems.length, 0);
   });
+  test('matches pages by path when the query changes, e.g. a signed preview link', () => {
+    const result = { pages: [
+      { url: 'https://x.com/?sig=new', runs: [run([range('a', 'overlap', 'x', 900, 320)])] },
+      { url: 'https://x.com/about?sig=new', runs: [run([range('b', 'overlap', 'x', 900, 320)])] },
+    ] };
+    const cmp = compareBaseline(result, { generated: 'g', pages: [{ url: 'https://x.com/?sig=old', runs: [baseRun(['a'])] }, { url: 'https://x.com/about?sig=old', runs: [baseRun([])] }] });
+    assert.deepEqual(cmp.newProblems.map((p) => p.url), ['https://x.com/about?sig=new']);
+  });
   test('compares one page with one page even when the URLs differ (staging vs. local)', () => {
     const result = { pages: [{ url: 'http://localhost:8000/', runs: [run([range('a', 'overlap', 'x', 900, 320)])] }] };
     const cmp = compareBaseline(result, { generated: 'g', pages: [{ url: 'https://staging.x.com/', runs: [baseRun([])] }] });
@@ -208,9 +216,15 @@ describe('end to end', { concurrency: true }, () => {
         case '/evolving': return send(200, `<!doctype html><style>img { display: block; width: 700px; height: 20px }${++evolving > 1 ? ' @media (max-width: 719px) { img { display: none } }' : ''}</style><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><p>Menu</p>`);
         // every other load adds a banner, like an A/B test
         case '/varies': return send(200, `<!doctype html><body style="margin:0">${++loads % 2 ? '' : '<div style="padding:20px">Spring sale</div>'}<p style="display:flex;gap:8px"><b>One</b><b>Two</b></p>`);
+        // look-alikes: a closed FAQ, a lazy before/after image with a label, and a badge its box clips away
+        case '/hidden-ok': return send(200, `<!doctype html><body style="margin:0;font:16px sans-serif"><div style="height:1800px">Top</div>
+          <details style="overflow:hidden"><summary>Do you paint cabinets?</summary><p>${'Yes, we paint kitchen cabinets and vanities. '.repeat(8)}</p></details>
+          <figure style="margin:0;width:300px"><div style="position:relative;overflow:hidden"><img loading="lazy" src="/team.png" style="display:block;width:100%;height:auto"><span class="label" style="position:absolute;top:16px;left:16px;background:#000;color:#fff">Before</span></div><h3>Project: Kitchen</h3></figure>
+          <div style="position:relative;overflow:hidden;height:20px"><span class="stripe" style="position:absolute;top:30px;left:0;width:200px;height:20px;background:#000"></span></div><p>Text under the clip</p>`);
+        case '/team.png': res.writeHead(200, { 'content-type': 'image/png' }); return res.end(fs.readFileSync(path.join(ROOT, 'bench/multi/site/img/team.png')));
         case '/login': return send(200, '<!doctype html><title>Log in</title><h1>Log in</h1>');
         case '/private':
-          if (/(^|;\s*)session=ok(;|$)/.test(req.headers.cookie || '')) return send(200, read('fixture-about.html'));
+          if (/(^|;\s*)session=ok(;|$)/.test(req.headers.cookie || '') || req.headers['x-preview'] === 'ok') return send(200, read('fixture-about.html'));
           res.writeHead(302, { location: '/login' }); return res.end();
         case '/sitemap.xml': return send(200, sitemap(['/', '/about', '/missing', '/private'], 'urlset'), 'application/xml');
         case '/sitemap-index.xml': return send(200, sitemap(['/sitemap.xml'], 'sitemapindex'), 'application/xml');
@@ -296,7 +310,7 @@ describe('end to end', { concurrency: true }, () => {
     assert.deepEqual(p.filter((x) => x.kind === 'image-distorted').map((x) => x.labels[0]), ['img.stretch'], 'object-fit: cover and SVG keep their shape');
     assert.deepEqual(p.filter((x) => x.kind === 'covered-text').map((x) => x.labels.join(' ↔ ')), ['span.price ↔ h3 in div.card', 'span.price ↔ h3 in div.card'],
       'the transparent stretched link and the background image cover nothing');
-    assert.deepEqual(p.filter((x) => x.kind === 'heading-orphan').map((x) => x.detail), ['"Cookie" sits alone on the last line of "Brown Butter Chocolate Chip Cookie"'],
+    assert.deepEqual(p.filter((x) => x.kind === 'heading-orphan').map((x) => x.detail.split(';')[0]), ['"Cookie" sits alone on the last line of "Brown Butter Chocolate Chip Cookie"'],
       'a <br> before the last word is a chosen break');
     assert.equal(p.length, 5);
     // two badges over two titles print as one line; the second title is only covered once the cards shrink (643px)
@@ -426,6 +440,19 @@ describe('end to end', { concurrency: true }, () => {
     const page = fp('private').pages[0];
     assert.equal(page.redirectedTo, null);
     assert.equal(find(page.runs[0].problems, 'link-wrapped', 'a.book').length, 1, 'checked the real page, not the login page');
+  });
+
+  test('--header sends a header to the page, so a page behind a login is checked', async () => {
+    const r = await cli([base + '/private', '--header', 'X-Preview: ok', '--max', '1100', '--no-screenshots', '--out', path.join(OUT, 'header')]);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(fp('header').pages[0].redirectedTo, null);
+    assert.equal((await cli([base + '/', '--header', 'nocolon'])).code, 2);
+  });
+
+  test('a closed <details>, a lazy image and a clipped badge are not problems', async () => {
+    const r = await cli([base + '/hidden-ok', '--no-screenshots', '--no-overview', '--no-opinions', '--out', path.join(OUT, 'hidden-ok')]);
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(fp('hidden-ok').pages[0].runs[0].problems.map((p) => `${p.kind} ${p.labels.join(' ')}`), []);
   });
 
   test('a sitemap file on disk is read, and its relative entries resolve next to it', async () => {

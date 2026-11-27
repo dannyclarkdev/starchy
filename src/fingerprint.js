@@ -78,6 +78,7 @@ function fingerprint(opts) {
     if (cs.display === 'inline' && !REPLACED.has(TAG)) continue;
     const r = el.getBoundingClientRect();
     if (r.width <= 1 || r.height <= 1) continue; // empty or sr-only
+    if (!el.checkVisibility()) continue; // the body of a closed <details> keeps a box but is not drawn
     units.set(el, {
       el, cs, r, path: getPath(el), label: label(el),
       inFlow: cs.position !== 'absolute' && cs.position !== 'fixed',
@@ -218,7 +219,7 @@ function fingerprint(opts) {
     const text = el.textContent.trim().replace(/\s+/g, ' ');
     if (!text || text.split(' ').length > 5 || el.closest('h1, h2, h3, h4, h5, h6')) continue;
     const cs = getComputedStyle(el);
-    if (cs.visibility !== 'visible' || el.getClientRects().length === 0) continue;
+    if (cs.visibility !== 'visible' || !el.checkVisibility()) continue;
     if (cs.display === 'inline' && el.parentElement && el.parentElement.textContent.trim().replace(/\s+/g, ' ') !== text) continue;
     let lines = 0;
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -238,7 +239,7 @@ function fingerprint(opts) {
   //     line together ("Ham and / Gruyère / Croissant" in a narrow card) no wrap can fix it.
   for (const el of document.body.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
     if (ignored.length && ignored.some((ig) => ig.contains(el))) continue;
-    if (getComputedStyle(el).visibility !== 'visible' || el.getClientRects().length === 0) continue;
+    if (getComputedStyle(el).visibility !== 'visible' || !el.checkVisibility()) continue;
     const words = [];
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     for (let n; (n = walker.nextNode());) {
@@ -260,14 +261,14 @@ function fingerprint(opts) {
     gap.setEnd(last.n, last.start);
     if (gap.cloneContents().querySelector('br')) continue;
     const text = el.textContent.trim().replace(/\s+/g, ' ');
-    add('heading-orphan', [{ path: getPath(el), label: label(el) }], `"${text.split(' ').pop()}" sits alone on the last line of "${text}"`);
+    add('heading-orphan', [{ path: getPath(el), label: label(el) }], `"${text.split(' ').pop()}" sits alone on the last line of "${text}"; wrap the last 2 or 3 words in a span with white-space: nowrap (text-wrap: balance and pretty miss some cases)`);
   }
 
   // text runs, each with the layout unit that lays it out (inline elements aren't units)
   const runs = [];
   const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n; (n = tw.nextNode());) {
-    if (!n.textContent.trim() || (ignored.length && ignored.some((ig) => ig.contains(n)))) continue;
+    if (!n.textContent.trim() || (ignored.length && ignored.some((ig) => ig.contains(n))) || !n.parentElement.checkVisibility()) continue;
     let a = n.parentElement;
     while (a && a !== document.body && !units.has(a)) a = a.parentElement;
     if (!a || !units.has(a)) continue;
@@ -316,12 +317,24 @@ function fingerprint(opts) {
   const covers = Array.from(units.values()).filter((u) => u.cs.position === 'absolute' && !MEDIA.has(u.el.tagName.toUpperCase()) &&
     parseFloat(u.cs.opacity) > 0.1 && draws(u));
   for (const c of covers) {
+    // only the part of the box that its clipping ancestors let through is drawn. An absolute box
+    // escapes the clip of ancestors inside its containing block, so the walk starts at offsetParent.
+    // shortcut: a transformed ancestor is also a containing block; offsetParent misses it.
+    const v = { left: c.r.left, top: c.r.top, right: c.r.right, bottom: c.r.bottom };
+    for (let a = c.el.offsetParent; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
+      const as = getComputedStyle(a);
+      if (as.overflowX === 'visible' && as.overflowY === 'visible') continue;
+      const ar = a.getBoundingClientRect();
+      if (as.overflowX !== 'visible') { v.left = Math.max(v.left, ar.left); v.right = Math.min(v.right, ar.right); }
+      if (as.overflowY !== 'visible') { v.top = Math.max(v.top, ar.top); v.bottom = Math.min(v.bottom, ar.bottom); }
+    }
+    if (v.right - v.left <= 2 || v.bottom - v.top <= 2) continue;
     const seen = new Set();
     for (const t of runs) {
       // its own text, or text of a box it sits inside of, is a design choice
       if (seen.has(t.u.path) || c.el.contains(t.n) || t.u.el.contains(c.el)) continue;
       const hitText = t.rects.some((r) => {
-        const ix = Math.min(r.right, c.r.right) - Math.max(r.left, c.r.left), iy = Math.min(r.bottom, c.r.bottom) - Math.max(r.top, c.r.top);
+        const ix = Math.min(r.right, v.right) - Math.max(r.left, v.left), iy = Math.min(r.bottom, v.bottom) - Math.max(r.top, v.top);
         return ix > 2 && iy > 2 && ix * iy > 16;
       });
       if (hitText) { seen.add(t.u.path); add('covered-text', [c, t.u], `covers part of "${snippet(t.n)}"`); }
@@ -432,7 +445,7 @@ function fingerprint(opts) {
     if (ignored.length && ignored.some((ig) => ig.contains(el))) continue;
     if (el.parentElement && el.parentElement.closest('a[href], button, [role="button"]')) continue; // the outer one is the target
     const r = el.getBoundingClientRect();
-    if (r.width <= 1 || r.height <= 1 || r.right <= 0 || r.left >= vw) continue;
+    if (r.width <= 1 || r.height <= 1 || r.right <= 0 || r.left >= vw || !el.checkVisibility()) continue;
     const cs = getComputedStyle(el);
     if (cs.visibility !== 'visible' || cs.opacity === '0') continue;
     if ((el.type === 'checkbox' || el.type === 'radio') && el.labels && el.labels.length) continue; // its label is the target

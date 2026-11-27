@@ -58,6 +58,9 @@ Usage: starchy <url-or-file>... [options]
                       to find layouts that only hold with short content
   --storage-state <f> load cookies/storage saved by Playwright, to check pages
                       behind a login. The file holds a live session: never commit it.
+  --header "N: v"     send this header with each request to the page's own origin,
+                      e.g. --header "Cookie: session=abc" (repeatable). A signed or
+                      shared preview link also works, with no option.
   --short             print only the problems and the summary
   --workers <n>       pages to sweep at once (default: from CPU cores and memory,
                       at most 8, or 4 for remote URLs). 1 sweeps on one page.
@@ -69,7 +72,7 @@ function parseArgs(argv) {
   const o = {
     max: 1920, min: 320, step: 8, heights: [900], dpr: 1, minFont: 12, minTarget: 24, orphanWords: 4, ignore: [],
     settle: 0, out: 'starchy-report', baseline: null, failOn: 'none', screenshots: true,
-    problemShots: false, overview: true, opinions: true, stress: false, storageState: null, workers: 0, short: false, urls: [],
+    problemShots: false, overview: true, opinions: true, stress: false, storageState: null, headers: {}, workers: 0, short: false, urls: [],
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i], next = () => argv[++i];
@@ -95,6 +98,12 @@ function parseArgs(argv) {
       case '--problem-shots': o.problemShots = true; break;
       case '--stress': o.stress = true; break;
       case '--storage-state': o.storageState = next(); break;
+      case '--header': {
+        const h = next() || '', i = h.indexOf(':');
+        if (i < 1) { console.error(`--header takes "Name: value" (got ${h})`); process.exit(2); }
+        o.headers[h.slice(0, i).trim().toLowerCase()] = h.slice(i + 1).trim();
+        break;
+      }
       case '--short': o.short = true; break;
       case '--workers': o.workers = Math.max(1, parseInt(next(), 10) || 1); break;
       case '--origin': o.origin = next(); break;
@@ -113,6 +122,8 @@ function parseArgs(argv) {
     if (!o.urls.some((u) => /\.xml$/i.test(new URL(u).pathname))) { console.error('--origin only changes the pages a sitemap lists; pass a sitemap (*.xml) too'); process.exit(2); }
     o.origin = x.origin;
   }
+  // --header goes only to the origins of the pages asked for, never to third-party scripts or CDNs
+  o.headerOrigins = new Set([...o.urls.map((u) => new URL(u).origin), ...(o.origin ? [o.origin] : [])]);
   return o;
 }
 
@@ -131,14 +142,15 @@ function toUrl(a) {
  * Replace each sitemap URL (*.xml) with the pages it lists; follows sitemap index files.
  * With an origin, http(s) entries move to it, so a production sitemap checks a dev server.
  */
-async function expandSitemaps(context, urls, origin, warned = new Set()) {
+async function expandSitemaps(context, urls, o, warned = new Set()) {
+  const { origin } = o;
   const out = [];
   for (const u of urls) {
     if (!/\.xml$/i.test(new URL(u).pathname)) { out.push(u); continue; }
     let xml;
     if (u.startsWith('file:')) xml = fs.readFileSync(new URL(u), 'utf8');
     else {
-      const res = await context.request.get(u);
+      const res = await context.request.get(u, { headers: o.headerOrigins.has(new URL(u).origin) ? o.headers : {} });
       if (!res.ok()) throw new Error(`Could not read sitemap ${u}: HTTP ${res.status()}`);
       xml = await res.text();
     }
@@ -153,7 +165,7 @@ async function expandSitemaps(context, urls, origin, warned = new Set()) {
       warned.add(elsewhere.origin);
       console.warn(`  warning: the sitemap at ${new URL(u).origin} lists pages on ${elsewhere.origin}; add --origin ${new URL(u).origin} to check them there`);
     }
-    out.push(...(/<sitemapindex/i.test(xml) ? await expandSitemaps(context, locs, origin, warned) : locs));
+    out.push(...(/<sitemapindex/i.test(xml) ? await expandSitemaps(context, locs, o, warned) : locs));
   }
   return [...new Set(out)];
 }
@@ -407,6 +419,14 @@ async function prepare(page, url, o) {
   // pages with live connections (payment widgets, chat, analytics) never go network-idle; a local file has nothing to wait for
   if (!url.startsWith('file:')) await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
   await page.evaluate(() => document.fonts && document.fonts.ready);
+  // a lazy image below the fold is 0px tall until it scrolls into view, and the layout around it
+  // is not what a visitor sees; load them all, and stop waiting after 10s
+  await page.evaluate(() => {
+    const imgs = Array.from(document.images);
+    imgs.forEach((i) => { i.loading = 'eager'; });
+    const all = Promise.all(imgs.map((i) => i.decode().catch(() => {})));
+    return Promise.race([all, new Promise((r) => setTimeout(r, 10000))]);
+  });
   const stressed = o.stress ? await page.evaluate(stressText) : 0;
   // freeze animations/transitions so they can't masquerade as layout changes
   await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}' });
@@ -467,8 +487,15 @@ async function main() {
   // no 60fps cap: each width waits for one frame, so frames are most of the sweep time
   const browser = await chromium.launch({ args: ['--disable-frame-rate-limit', '--disable-gpu-vsync'] });
   const context = await browser.newContext({ deviceScaleFactor: o.dpr, storageState: o.storageState || undefined });
+  if (Object.keys(o.headers).length) {
+    await context.route('**/*', (route) => {
+      const req = route.request();
+      if (!o.headerOrigins.has(new URL(req.url()).origin)) return route.continue();
+      return route.continue({ headers: { ...req.headers(), ...o.headers } });
+    });
+  }
 
-  const urls = await expandSitemaps(context, o.urls, o.origin);
+  const urls = await expandSitemaps(context, o.urls, o);
   if (urls.length > 1) console.log(`starchy: ${urls.length} pages`);
   const pages = [], failed = [], shotIds = new Set(), slugs = new Set();
   // images from an earlier run of other pages would look like part of this one
